@@ -111,9 +111,10 @@ export class DbService extends Dexie {
 
   async resumenSalida(salidaId: number): Promise<{ total: number; embarcados: number }> {
     const boletos = await this.getManifiesto(salidaId);
+    // Por PASAJEROS: un boleto "TODOS" suma por su cantidad.
     return {
-      total: boletos.length,
-      embarcados: boletos.filter((b) => b.embarcado).length,
+      total: boletos.reduce((acc, b) => acc + (b.cantidad ?? 1), 0),
+      embarcados: boletos.filter((b) => b.embarcado).reduce((acc, b) => acc + (b.cantidad ?? 1), 0),
     };
   }
 

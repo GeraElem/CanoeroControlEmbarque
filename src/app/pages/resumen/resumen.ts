@@ -32,8 +32,11 @@ export class Resumen {
   sincronizando = signal(false);
   mensajeSync = signal('');
 
-  readonly total = computed(() => this.boletos().length);
-  readonly embarcados = computed(() => this.boletos().filter((b) => b.embarcado).length);
+  // Por PASAJEROS (un boleto "TODOS" suma por su cantidad), no por boletos.
+  readonly total = computed(() => this.boletos().reduce((acc, b) => acc + (b.cantidad ?? 1), 0));
+  readonly embarcados = computed(() =>
+    this.boletos().filter((b) => b.embarcado).reduce((acc, b) => acc + (b.cantidad ?? 1), 0),
+  );
   readonly faltan = computed(() => this.total() - this.embarcados());
   readonly porcentaje = computed(() =>
     this.total() ? Math.round((this.embarcados() * 100) / this.total()) : 0,

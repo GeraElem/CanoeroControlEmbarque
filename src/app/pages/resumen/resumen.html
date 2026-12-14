@@ -41,7 +41,7 @@
     @for (b of noEmbarcados(); track b.bolId) {
       <div class="fila">
         <div class="nom">{{ b.pasajero }}</div>
-        <div class="tipo">{{ b.tipo }}</div>
+        <div class="tipo">{{ b.tipo }}@if (b.cantidad > 1) { · {{ b.cantidad }} pax }</div>
       </div>
     } @empty {
       <div class="todos">✓ Todos los pasajeros embarcaron.</div>

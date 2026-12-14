@@ -45,8 +45,11 @@ export class Escaneo {
 
   salida = signal<SalidaLocal | null>(null);
   boletos = signal<BoletoLocal[]>([]);
-  readonly total = computed(() => this.boletos().length);
-  readonly embarcados = computed(() => this.boletos().filter((b) => b.embarcado).length);
+  // Contadores por PASAJEROS (un boleto "TODOS" suma por su cantidad), no por boletos.
+  readonly total = computed(() => this.boletos().reduce((acc, b) => acc + (b.cantidad ?? 1), 0));
+  readonly embarcados = computed(() =>
+    this.boletos().filter((b) => b.embarcado).reduce((acc, b) => acc + (b.cantidad ?? 1), 0),
+  );
 
   resultado = signal<ResultadoVista | null>(null);
   escaneando = signal(false);
@@ -254,6 +257,7 @@ export class Escaneo {
       pasajero: b.pasajero,
       tipo: b.tipo,
       embarcado: b.embarcado,
+      cantidad: b.cantidad ?? 1,
     }));
     await this.db.guardarManifiestoFusionado(this.salidaId, boletos);
     this.boletos.set(await this.db.getManifiesto(this.salidaId));

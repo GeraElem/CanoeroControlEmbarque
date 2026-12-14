@@ -38,6 +38,8 @@ export interface SalidaApi {
   descripcion: string;
   fechaHora: string;
   cantidadBoletos: number;
+  /** Cantidad de PASAJEROS (individuales suman 1; los "TODOS" suman por su cantidad). */
+  cantidadPasajeros: number;
 }
 
 export interface BoletoManifiesto {
@@ -45,6 +47,8 @@ export interface BoletoManifiesto {
   pasajero: string;
   tipo: string;
   embarcado: boolean;
+  /** Pasajeros que representa el boleto: 1 si es individual; N si el tipo es "TODOS". */
+  cantidad: number;
 }
 
 export interface ManifiestoApi {
@@ -86,6 +90,8 @@ export interface SalidaLocal {
   descripcion: string;
   fechaHora: string;
   cantidadBoletos: number;
+  /** Cantidad de PASAJEROS de la salida (ver SalidaApi.cantidadPasajeros). */
+  cantidadPasajeros: number;
   fecha: string; // yyyy-MM-dd (para filtrar por día)
 }
 
@@ -96,6 +102,8 @@ export interface BoletoLocal {
   pasajero: string;
   tipo: string;
   embarcado: boolean;
+  /** Pasajeros que representa el boleto (1 si es individual; N si el tipo es "TODOS"). */
+  cantidad: number;
 }
 
 /** Lectura registrada localmente y encolada para sincronizar. */

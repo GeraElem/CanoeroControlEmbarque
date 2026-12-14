@@ -87,6 +87,7 @@ export class Salidas {
         pasajero: b.pasajero,
         tipo: b.tipo,
         embarcado: b.embarcado,
+        cantidad: b.cantidad ?? 1,
       }));
 
       // 3) Fusionar: embarcado = servidor OR local. NUNCA desmarca lo que ya se embarcó.
