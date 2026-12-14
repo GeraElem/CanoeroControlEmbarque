@@ -79,21 +79,44 @@
       <div class="modal" (click)="$event.stopPropagation()">
         <div class="modal-head">
           <h3>Búsqueda manual</h3>
-          <button class="x" (click)="panelManual.set(false)">×</button>
+          <div class="acciones-head">
+            <button class="sync-head" (click)="sincronizar()" [disabled]="sincronizando()">
+              <span class="ic">↻</span> {{ sincronizando() ? 'Sincronizando…' : 'Sincronizar' }}
+            </button>
+            <button class="x" (click)="panelManual.set(false)">×</button>
+          </div>
         </div>
+        @if (mensajeSync()) {
+          <div class="sync-msg">{{ mensajeSync() }}</div>
+        }
         <input type="text" class="buscar" [(ngModel)]="filtroManual" placeholder="Nombre o N° de boleto…" autofocus />
         <div class="lista">
           @for (b of resultadosManual(); track b.bolId) {
-            <button class="fila" [class.ya]="b.embarcado" (click)="embarcarManual(b)">
+            <button class="fila" (click)="pedirConfirmacionManual(b)">
               <div class="nom">{{ b.pasajero }}</div>
               <div class="meta">
                 <span class="tipo">{{ b.tipo }}</span>
-                @if (b.embarcado) { <span class="estado">✓ embarcado</span> }
+                <span class="nro">Boleto N° {{ b.bolId }}</span>
               </div>
             </button>
           } @empty {
-            <div class="sin">Sin resultados.</div>
+            <div class="sin">No hay pasajeros pendientes.</div>
           }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Confirmación de embarque manual -->
+  @if (confirmarManual(); as c) {
+    <div class="modal-fondo confirm" (click)="cancelarConfirmacionManual()">
+      <div class="confirm-card" (click)="$event.stopPropagation()">
+        <div class="q">¿Embarcar a este pasajero?</div>
+        <div class="pax">{{ c.pasajero }}</div>
+        <div class="nro">Boleto N° {{ c.bolId }}</div>
+        <div class="botones">
+          <button class="cancelar" (click)="cancelarConfirmacionManual()">Cancelar</button>
+          <button class="ok" (click)="confirmarEmbarqueManual()">Embarcar</button>
         </div>
       </div>
     </div>

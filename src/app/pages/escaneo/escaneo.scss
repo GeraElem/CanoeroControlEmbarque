@@ -198,7 +198,18 @@ footer {
     display: flex; align-items: center; justify-content: space-between;
     padding: 14px 16px; border-bottom: 1px solid #e2e8f0;
     h3 { margin: 0; font-size: 18px; color: #0d3b66; }
+    .acciones-head { display: flex; align-items: center; gap: 10px; }
+    .sync-head {
+      background: #0d3b66; color: #fff; border: none; border-radius: 10px;
+      padding: 9px 14px; font-size: 15px; font-weight: 600; cursor: pointer;
+      .ic { font-size: 16px; }
+      &:disabled { opacity: 0.6; }
+    }
     .x { background: transparent; border: none; font-size: 26px; cursor: pointer; color: #789; }
+  }
+  .sync-msg {
+    margin: 10px 16px 0; padding: 8px 12px; border-radius: 8px;
+    background: #eef4fb; color: #0d3b66; font-size: 14px; text-align: center;
   }
   .buscar {
     margin: 12px 16px; padding: 12px; font-size: 18px;
@@ -215,4 +226,41 @@ footer {
     .estado { color: #1e7e34; font-weight: 600; }
   }
   .sin { text-align: center; color: #789; padding: 24px; }
+  .fila .nro { color: #456; }
+}
+
+/* Confirmación de embarque manual (por encima del panel manual) */
+.modal-fondo.confirm {
+  z-index: 45;
+  align-items: center;
+}
+.confirm-card {
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  color: #1a2a3a;
+  border-radius: 16px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.35);
+
+  .q { font-size: 18px; color: #0d3b66; font-weight: 600; margin-bottom: 14px; }
+  .pax { font-size: 26px; font-weight: 800; }
+  .nro { font-size: 16px; color: #678; margin-top: 4px; }
+  .botones {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+    button {
+      flex: 1;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 16px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .cancelar { background: #e2e8f0; color: #334; }
+    .ok { background: #1e7e34; color: #fff; }
+  }
 }

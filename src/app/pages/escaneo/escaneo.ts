@@ -58,11 +58,14 @@ export class Escaneo {
   // Búsqueda manual
   panelManual = signal(false);
   filtroManual = signal('');
+  confirmarManual = signal<BoletoLocal | null>(null);
+  // Solo boletos PENDIENTES (no embarcados), ordenados alfabéticamente por pasajero.
   readonly resultadosManual = computed(() => {
     const f = this.filtroManual().trim().toLowerCase();
-    if (!f) return this.boletos().slice(0, 50);
     return this.boletos()
-      .filter((b) => (b.pasajero ?? '').toLowerCase().includes(f) || String(b.bolId).includes(f))
+      .filter((b) => !b.embarcado)
+      .filter((b) => !f || (b.pasajero ?? '').toLowerCase().includes(f) || String(b.bolId).includes(f))
+      .sort((a, b) => (a.pasajero ?? '').localeCompare(b.pasajero ?? '', 'es'))
       .slice(0, 50);
   });
 
@@ -130,11 +133,25 @@ export class Escaneo {
 
   // ---- Manual ----
 
-  async embarcarManual(b: BoletoLocal): Promise<void> {
-    const resultado: ResultadoEmbarque = b.embarcado ? 'Duplicado' : 'Embarcado';
-    this.panelManual.set(false);
+  /** Pide confirmación antes de embarcar (evita toques por error). */
+  pedirConfirmacionManual(b: BoletoLocal): void {
+    this.confirmarManual.set(b);
+  }
+
+  cancelarConfirmacionManual(): void {
+    this.confirmarManual.set(null);
+  }
+
+  /**
+   * Confirma el embarque manual. El panel queda ABIERTO para seguir embarcando;
+   * el boleto, al quedar embarcado, desaparece solo de la lista de pendientes.
+   */
+  async confirmarEmbarqueManual(): Promise<void> {
+    const b = this.confirmarManual();
+    if (!b) return;
+    this.confirmarManual.set(null);
     this.filtroManual.set('');
-    await this.aplicar(resultado, b.bolId, 'Manual');
+    await this.aplicar('Embarcado', b.bolId, 'Manual');
   }
 
   // ---- Aplicación del resultado (común a QR y manual) ----
@@ -206,18 +223,48 @@ export class Escaneo {
     if (this.sincronizando()) return;
     this.mensajeSync.set('');
     if (!navigator.onLine) {
-      this.mensajeSync.set('Sin conexión. Se sincroniza cuando vuelva la red.');
+      this.mensajeSync.set('Sin conexión. Reintentá cuando vuelva la red.');
       return;
     }
     this.sincronizando.set(true);
     try {
-      const n = await this.enviarPendientes();
-      this.mensajeSync.set(n > 0 ? `${n} lecturas sincronizadas.` : 'Todo al día.');
+      // 1) Subir lecturas pendientes.
+      const enviadas = await this.enviarPendientes();
+      // 2) Re-descargar el manifiesto (trae boletos vendidos después) y fusionar
+      //    sin desmarcar. Actualiza el contador y la lista de búsqueda manual.
+      const nuevos = await this.refrescarManifiesto();
+      this.mensajeSync.set(this.mensajeSync2(enviadas, nuevos));
     } catch {
-      this.mensajeSync.set('No se pudo sincronizar. Reintentá.');
+      this.mensajeSync.set('No se pudo sincronizar. Revisá la conexión.');
     } finally {
       this.sincronizando.set(false);
     }
+  }
+
+  /**
+   * Re-descarga el manifiesto de la salida, lo fusiona con el estado local (nunca
+   * desmarca) y recarga la lista en pantalla. Devuelve cuántos boletos NUEVOS trajo.
+   */
+  private async refrescarManifiesto(): Promise<number> {
+    const idsAntes = new Set(this.boletos().map((b) => b.bolId));
+    const m = await this.api.getManifiesto(this.salidaId);
+    const boletos: BoletoLocal[] = m.boletos.map((b) => ({
+      bolId: b.bolId,
+      salidaId: this.salidaId,
+      pasajero: b.pasajero,
+      tipo: b.tipo,
+      embarcado: b.embarcado,
+    }));
+    await this.db.guardarManifiestoFusionado(this.salidaId, boletos);
+    this.boletos.set(await this.db.getManifiesto(this.salidaId));
+    return boletos.filter((b) => !idsAntes.has(b.bolId)).length;
+  }
+
+  private mensajeSync2(enviadas: number, nuevos: number): string {
+    const partes: string[] = [];
+    if (enviadas > 0) partes.push(`${enviadas} ${enviadas === 1 ? 'lectura enviada' : 'lecturas enviadas'}`);
+    if (nuevos > 0) partes.push(`${nuevos} ${nuevos === 1 ? 'boleto nuevo' : 'boletos nuevos'}`);
+    return partes.length ? partes.join(' · ') + '.' : 'Todo al día.';
   }
 
   private async sincronizarSilencioso(): Promise<void> {
