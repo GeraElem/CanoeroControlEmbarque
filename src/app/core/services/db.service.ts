@@ -60,6 +60,43 @@ export class DbService extends Dexie {
     return this.boletos.where('salidaId').equals(salidaId).toArray();
   }
 
+  /**
+   * Conjunto de bolId que la tablet ya embarcó localmente, para no perderlos al
+   * re-descargar el manifiesto. Se arma de dos fuentes:
+   *  - el flag embarcado del manifiesto local actual, y
+   *  - la COLA DE LECTURAS (Embarcado o FueraDeManifiesto = pasajero que subió),
+   *    que es robusta ante flags ya perdidos y cubre los fuera de manifiesto.
+   */
+  async bolIdsEmbarcadosLocal(salidaId: number): Promise<Set<number>> {
+    const set = new Set<number>();
+
+    const locales = await this.boletos.where('salidaId').equals(salidaId).toArray();
+    for (const b of locales) if (b.embarcado) set.add(b.bolId);
+
+    const lecturas = await this.lecturas.where('salidaId').equals(salidaId).toArray();
+    for (const l of lecturas) {
+      if (l.bolId != null && (l.resultado === 'Embarcado' || l.resultado === 'FueraDeManifiesto')) {
+        set.add(l.bolId);
+      }
+    }
+    return set;
+  }
+
+  /**
+   * Guarda el manifiesto del servidor FUSIONANDO con el estado local:
+   *   embarcado = servidor OR local   (nunca pasa de embarcado a no embarcado).
+   * Trae boletos nuevos del servidor pero preserva todo lo que la tablet ya embarcó
+   * o tiene pendiente de sincronizar. No crea lecturas (solo ajusta el flag).
+   */
+  async guardarManifiestoFusionado(salidaId: number, boletosServidor: BoletoLocal[]): Promise<void> {
+    const embarcadosLocal = await this.bolIdsEmbarcadosLocal(salidaId);
+    const fusion = boletosServidor.map((b) => ({
+      ...b,
+      embarcado: b.embarcado || embarcadosLocal.has(b.bolId),
+    }));
+    await this.guardarManifiesto(salidaId, fusion);
+  }
+
   /** Lookup para la decisión de embarque (existe / ya embarcado). */
   async estadoBoleto(bolId: number): Promise<EstadoBoletoLocal | undefined> {
     const b = await this.boletos.get(bolId);

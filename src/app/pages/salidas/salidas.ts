@@ -1,15 +1,15 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ConfigService } from '../../core/services/config.service';
 import { ApiService } from '../../core/services/api.service';
 import { DbService } from '../../core/services/db.service';
+import { SyncService } from '../../core/services/sync.service';
 import { BoletoLocal, SalidaApi } from '../../core/models/embarque.models';
 
 @Component({
   selector: 'app-salidas',
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [NgTemplateOutlet],
   templateUrl: './salidas.html',
   styleUrl: './salidas.scss',
 })
@@ -17,6 +17,7 @@ export class Salidas {
   readonly config = inject(ConfigService);
   private api = inject(ApiService);
   private db = inject(DbService);
+  private sync = inject(SyncService);
   private router = inject(Router);
 
   fecha = signal(this.hoyIso());
@@ -39,6 +40,8 @@ export class Salidas {
   }
 
   async cargar(): Promise<void> {
+    // Siempre la fecha de hoy (se recalcula por si la app quedó abierta de un día al otro).
+    this.fecha.set(this.hoyIso());
     this.error.set('');
     this.offline.set(false);
     this.cargando.set(true);
@@ -69,6 +72,14 @@ export class Salidas {
     this.abriendo.set(s.salidaId);
     this.error.set('');
     try {
+      // 1) Best effort: subir primero las lecturas pendientes, así el servidor se
+      //    pone al día (incluida la reconciliación de fuera de manifiesto) antes de
+      //    descargar. Si falla, seguimos igual (el merge del paso 3 es la red de seguridad).
+      if (this.sync.hayConexion()) {
+        try { await this.sync.enviarPendientes(); } catch { /* seguimos */ }
+      }
+
+      // 2) Descargar el manifiesto del servidor (trae boletos nuevos + estado actual).
       const m = await this.api.getManifiesto(s.salidaId);
       const boletos: BoletoLocal[] = m.boletos.map((b) => ({
         bolId: b.bolId,
@@ -77,7 +88,9 @@ export class Salidas {
         tipo: b.tipo,
         embarcado: b.embarcado,
       }));
-      await this.db.guardarManifiesto(s.salidaId, boletos);
+
+      // 3) Fusionar: embarcado = servidor OR local. NUNCA desmarca lo que ya se embarcó.
+      await this.db.guardarManifiestoFusionado(s.salidaId, boletos);
       await this.config.setSalidaActual(s.salidaId);
       await this.router.navigate(['/escaneo']);
     } catch (e) {
@@ -105,6 +118,12 @@ export class Salidas {
 
   private horaNum(s: SalidaApi): number {
     return new Date(s.fechaHora).getHours();
+  }
+
+  /** Fecha de hoy en dd/MM/yyyy para mostrar (solo lectura). */
+  fechaTexto(): string {
+    const [y, m, d] = this.fecha().split('-');
+    return `${d}/${m}/${y}`;
   }
 
   private hoyIso(): string {

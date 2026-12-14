@@ -8,7 +8,10 @@
       </div>
     </div>
     <div class="filtro">
-      <input type="date" [(ngModel)]="fecha" (change)="cargar()" />
+      <div class="fecha-hoy" title="Salidas del día">
+        <span class="lbl">Hoy</span>
+        <span class="val">{{ fechaTexto() }}</span>
+      </div>
       <button class="refrescar" (click)="cargar()" [disabled]="cargando()" title="Actualizar">↻</button>
     </div>
   </header>
